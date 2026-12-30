@@ -29,6 +29,8 @@ log = logging.getLogger("anna-runner")
 
 
 def setup_logging():
+    if sys.stdout is not None:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     fmt = logging.Formatter("%(asctime)s %(levelname)s %(message)s")
     log.setLevel(logging.INFO)
     for handler in (logging.StreamHandler(sys.stdout),
@@ -58,6 +60,8 @@ def run(cmd, cwd=None, timeout=None, check=True):
     proc = subprocess.run(argv, cwd=cwd, timeout=timeout,
                           capture_output=True, text=True,
                           encoding="utf-8", errors="replace")
+    if cmd[0] == sys.executable and proc.returncode == 0 and proc.stderr.strip():
+        log.info("%s", proc.stderr.strip()[-4000:])
     if proc.stdout.strip():
         log.info(proc.stdout.strip()[-4000:])
     if proc.returncode != 0:
@@ -134,6 +138,15 @@ class Runner:
             run(["gh", "repo", "clone", repo, str(task_dir), "--",
                  "--depth", "50"])
             run(["git", "checkout", "-b", branch], cwd=task_dir)
+            if not run(["git", "config", "--default", "", "--get", "user.email"],
+                       cwd=task_dir, check=False).stdout.strip():
+                account = gh_json(["api", "user", "--jq", "{id,login}"])
+                login = account["login"]
+                email = f"{account['id']}+{login}@users.noreply.github.com"
+                run(["git", "config", "--local", "user.name", login], cwd=task_dir)
+                run(["git", "config", "--local", "user.email", email], cwd=task_dir)
+            with (task_dir / ".git/info/exclude").open("a", encoding="utf-8") as f:
+                f.write("\n__pycache__/\n*.pyc\n")
 
             prompt = self.build_prompt(issue)
             # approval_policy=never：无人值守时不等人点审批；
@@ -141,7 +154,7 @@ class Runner:
             run(["codex", "exec", "--sandbox", "workspace-write",
                  "-c", 'approval_policy="never"', "--trust",
                  "-C", str(task_dir), "-o", str(summary_path), prompt],
-                timeout=self.codex_timeout)
+                 cwd=task_dir, timeout=self.codex_timeout)
 
             status = run(["git", "status", "--porcelain"], cwd=task_dir).stdout
             if not status.strip():
@@ -180,6 +193,7 @@ class Runner:
     def build_prompt(self, issue):
         return (
             "你正在执行 ANNA 派发的任务。先阅读仓库根目录的 AGENTS.md 并严格遵守。\n\n"
+            "本机为 Windows，使用 py 启动 Python 3，python3 不可用时用 py 运行同一测试并注明。\n"
             f"# 任务：{issue['title']}\n\n{issue.get('body') or ''}\n\n"
             "要求：\n"
             "1. 只完成任务范围内的改动，不做无关修改。\n"
@@ -201,7 +215,7 @@ class Runner:
                        cwd=task_dir, timeout=900, check=False)
             if proc.returncode != 0:
                 raise RuntimeError("本地 unittest 失败")
-            return "`python -m unittest discover` 通过"
+            return f"`{Path(sys.executable).name} -m unittest discover -v` 通过\n\n```\n{proc.stderr.strip()[-2000:]}\n```"
         return "未配置本地测试，依赖 CI"
 
     # ---------- 主循环 ----------
@@ -209,7 +223,8 @@ class Runner:
         handled = 0
         for repo_cfg in self.cfg["repos"]:
             repo = repo_cfg["repo"]
-            self.ensure_labels(repo)
+            if not dry_run and not getattr(self, "_labels_ready", False):
+                self.ensure_labels(repo)
             for issue in self.list_tasks(repo):
                 key = f"{repo}#{issue['number']}"
                 if key in self.state["done"] or key in self.state["failed"]:
@@ -220,6 +235,8 @@ class Runner:
                     continue
                 self.process(repo_cfg, issue)
                 handled += 1
+        if not dry_run:
+            self._labels_ready = True
         return handled
 
     def serve(self):

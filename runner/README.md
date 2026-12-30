@@ -14,20 +14,20 @@
 
 ## 安装
 
-前置：Python 3.10+、Git、GitHub CLI（已 `gh auth login`）、Codex（已登录订阅）。
+前置：Python 3.10+（含 Windows 启动器 `py`）、Git、GitHub CLI（已 `gh auth login`）、Codex（已登录订阅）。
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\install.ps1            # 基础安装
-powershell -ExecutionPolicy Bypass -File .\install.ps1 -InstallTask  # + 开机自启
+powershell -ExecutionPolicy Bypass -File .\install.ps1 -InstallTask  # + 登录自启
 ```
 
 安装到 `%USERPROFILE%\anna-runner`，配置在该目录 `config.json`。
 
 ## 运行与停机
 
-- 启动：双击 `start-runner.bat`，或 `python runner.py`
-- 只跑一轮：`python runner.py --once`
-- 只看队列：`python runner.py --dry-run`
+- 启动：双击 `start-runner.bat`，或 `py -u runner.py`
+- 只跑一轮：`py -u runner.py --once`
+- 只看队列：`py -u runner.py --dry-run`
 - 停机：在安装目录新建名为 `STOP` 的空文件，或关掉窗口
 - 日志：安装目录 `runner.log`
 
