@@ -84,8 +84,8 @@ class Runner:
         self.label = config.get("label", "anna-task")
         self.poll_seconds = int(config.get("poll_seconds", 60))
         self.codex_timeout = int(config.get("codex_timeout_seconds", 1800))
-        self.work_root = Path(config.get(
-            "work_root", str(Path.home() / "anna-runner-work"))).expanduser()
+        self.work_root = Path(
+            config.get("work_root") or (HERE / "work")).expanduser()
         self.state = load_json(STATE_PATH, {"done": [], "failed": []})
 
     # ---------- GitHub 侧 ----------
@@ -136,7 +136,10 @@ class Runner:
             run(["git", "checkout", "-b", branch], cwd=task_dir)
 
             prompt = self.build_prompt(issue)
+            # approval_policy=never：无人值守时不等人点审批；
+            # 沙盒仍为 workspace-write，写权限只限任务目录。
             run(["codex", "exec", "--sandbox", "workspace-write",
+                 "-c", 'approval_policy="never"', "--trust",
                  "-C", str(task_dir), "-o", str(summary_path), prompt],
                 timeout=self.codex_timeout)
 
