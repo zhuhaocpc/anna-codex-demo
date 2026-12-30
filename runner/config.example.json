@@ -1,1 +1,1 @@
-{"codex_timeout_seconds":1800,"label":"anna-task","poll_seconds":60,"repos":[{"repo":"zhuhaocpc/anna-codex-demo","test_command":null}],"work_root":"~/anna-runner-work"}
+{"codex_timeout_seconds":1800,"label":"anna-task","poll_seconds":60,"repos":[{"repo":"zhuhaocpc/anna-codex-demo","test_command":null}],"work_root":null}
